@@ -13,6 +13,7 @@
                 :urlPath="'/book/upload'"
                 @uploadSuccess="handleFileUploadSuccess">
         </upload>
+        <el-button :loading="exporting" @click="exportBooksCsv">导出 CSV</el-button>
       </div>
       <!--搜索-->
       <el-form :inline="true" :model="query" ref="refSearch" class="toolbar-search">
@@ -139,6 +140,7 @@ export default {
       dialogAddBookOpened: false,
       dialogEditBookOpened: false,
       dialogSearchOpened: false,
+      exporting: false,
       bookList: [],
       formAddBook: {
         bookName: "",
@@ -172,6 +174,58 @@ export default {
     async getBookList() {
       this.clearSearchParams();
       await this.getBookListByPage();
+    },
+
+    async exportBooksCsv() {
+      this.exporting = true;
+      try {
+        const pageSize = 1000;
+        let pageNum = 1;
+        let pages = 1;
+        let all = [];
+        while (pageNum <= pages) {
+          const {data: res} = await this.$http.post(
+            "/book/search?pageNum=" + pageNum + "&pageSize=" + pageSize,
+            this.query
+          );
+          if (res.code !== 200) {
+            return this.$message.error(res.msg || "导出失败");
+          }
+          all = all.concat(res.data.records || []);
+          pages = res.data.pages || 1;
+          pageNum++;
+        }
+        if (!all.length) {
+          return this.$message.warning("暂无可导出数据");
+        }
+        const header = ["书名", "作者", "ISBN", "库存"];
+        const rows = [header].concat(all.map(book => [
+          book.bookName,
+          book.bookAuthor,
+          book.ISBN,
+          book.stock
+        ]));
+        const csv = rows.map(row => row.map(this.escapeCsv).join(",")).join("\r\n");
+        const blob = new Blob(["\ufeff" + csv], {type: "text/csv;charset=utf-8;"});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "书籍列表_" + new Date().getTime() + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        this.$message.success("已导出 " + all.length + " 本书");
+      } catch (e) {
+        this.$message.error("导出失败");
+      } finally {
+        this.exporting = false;
+      }
+    },
+
+    escapeCsv(value) {
+      const text = value === null || value === undefined ? "" : String(value);
+      return '"' + text.replace(/"/g, '""') + '"';
     },
 
     dialogAddBookClosed() {
