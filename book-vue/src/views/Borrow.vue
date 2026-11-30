@@ -11,7 +11,7 @@
       <el-form-item prop="bookName">
         <el-input v-model.trim="query.bookName" placeholder="书籍名称"></el-input>
       </el-form-item>
-      <el-form-item prop="bookAuthor">
+      <el-form-item v-if="$root.$data.canEdit" prop="userName">
         <el-input v-model.trim="query.userName" placeholder="用户名称"></el-input>
       </el-form-item>
       <el-button type=success @click="searchByParams">搜索</el-button>
@@ -23,14 +23,14 @@
         <th>书名</th>
         <th>借阅时间</th>
         <th>用户</th>
-        <th v-if="$root.$data.canEdit" style="width: 150px">操作</th>
+        <th style="width: 150px">操作</th>
       </tr>
       <tr v-for="(item, index) in borrowInfoList" :key="index + ''">
         <td>{{ index + 1 }}</td>
         <td>{{ item.bookName }}</td>
         <td>{{ item.borrowTime | formatTime }}</td>
         <td>{{ item.userName }}</td>
-        <td v-if="$root.$data.canEdit">
+        <td>
           <el-tooltip class=item effect=dark content="归还书籍" placement=top :enterable="false">
             <el-button type=primary size=mini @click="returnBook(item)">
               归还

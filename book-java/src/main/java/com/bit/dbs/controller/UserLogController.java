@@ -27,7 +27,7 @@ public class UserLogController {
 
     @GetMapping("/list")
     public ResultBody list(HttpSession session) {
-        UserUtils.checkPrivilege(Privilege.PRI_READ, "用户无权限查看数据");
+        UserUtils.checkPrivilege(Privilege.PRI_EDIT, "用户无权限查看数据");
         List<UserLog> list = userLogService.list();
         return ResultBody.success(list.stream().sorted((o1, o2) -> (int) (o2.getActionTime().getTime() - o1.getActionTime().getTime())).collect(Collectors.toList()));
     }
@@ -44,7 +44,7 @@ public class UserLogController {
     @GetMapping("/listByPage")
     public ResultBody listByPage(HttpSession session, @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
                                  @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize) {
-        UserUtils.checkPrivilege(Privilege.PRI_READ, "用户无权限查看数据");
+        UserUtils.checkPrivilege(Privilege.PRI_EDIT, "用户无权限查看数据");
         return userLogService.listByPage(pageNum, pageSize);
     }
 }

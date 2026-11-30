@@ -45,7 +45,7 @@ public class BookController {
      */
     @GetMapping("/{id}")
     public ResultBody getOneBook(@PathVariable("id") Integer id) {
-        UserUtils.checkPrivilege(Privilege.PRI_EDIT, "用户无权限查看数据");
+        UserUtils.checkPrivilege(Privilege.PRI_READ, "用户无权限查看数据");
         Book book = bookService.getById(id);
         if (book == null) {
             throw new BasicException(400, "查询书籍失败");
@@ -58,7 +58,7 @@ public class BookController {
      */
     @PutMapping
     public ResultBody addBook(@RequestBody Book reqData) {
-        UserUtils.checkPrivilege(Privilege.PRI_READ, "用户无权限修改数据");
+        UserUtils.checkPrivilege(Privilege.PRI_EDIT, "用户无权限修改数据");
         boolean flag = bookService.add(reqData);
         if (!flag) {
             throw new BasicException(400, "增加书籍失败");
@@ -85,7 +85,7 @@ public class BookController {
      */
     @PostMapping
     public ResultBody editBook(@RequestBody Book reqData) {
-        UserUtils.checkPrivilege(Privilege.PRI_READ, "用户无权限修改数据");
+        UserUtils.checkPrivilege(Privilege.PRI_EDIT, "用户无权限修改数据");
         boolean flag = bookService.updateBook(reqData);
         if (!flag) {
             throw new BasicException(400, "修改书籍失败");
