@@ -10,8 +10,23 @@ Spring Boot 2.3.4 + MyBatis-Plus 的书籍服务后端，默认使用 MySQL 8，
 
 ## 初始化数据库
 
+空库初始化：
+
 ```bash
 mysql -uroot -p < book-mysql.sql
+```
+
+已有库升级（补借阅库存函数）：
+
+```bash
+mysql -uroot -p digital_book < book-mysql-upgrade-select-stock.sql
+```
+
+如果应用使用非 root 数据库账号，还需要授予函数执行权限：
+
+```sql
+GRANT EXECUTE ON FUNCTION digital_book.select_stock_func TO 'book_app'@'%';
+-- 把 book_app@% 换成实际应用账号
 ```
 
 数据库连接通过环境变量或 `src/main/resources/application-local.yml`（已被 gitignore）配置：

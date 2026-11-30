@@ -1,3 +1,7 @@
+-- 历史脚本：函数语法/表结构与当前部署不一致，不要用于当前初始化。
+-- 当前 Gauss 初始化请使用 book-gauss-init.sql + book-gauss-data.sql；
+-- 已有库补库存函数请使用 deploy/ecs/06-stock-function.sql。
+
 -- 删除书时 同时删除book表和book_detail表信息 触发器
 CREATE OR REPLACE FUNCTION DELETE_BOOK_DETAIL_FUNC() RETURNS TRIGGER AS
 $$

@@ -33,8 +33,10 @@
 
 1. 安装 JDK 8、Maven 3.6+、Node.js（原项目基于 Node 14 / vue-cli 4.5）。
 2. 初始化数据库：
-   - GaussDB / PostgreSQL：先执行 `book-java/book-gauss.sql`，再执行 `book-java/database.sql`（函数与触发器不能漏）。
-   - MySQL：`book-java/book.sql` 为历史导出，表名与实体不一致，使用前需自行调整。
+   - GaussDB / PostgreSQL（当前部署）：执行 `book-java/book-gauss-init.sql`，再执行 `book-java/book-gauss-data.sql`；已有库补库存函数执行 `deploy/ecs/06-stock-function.sql`。
+   - `book-java/book-gauss.sql`、`book-java/database.sql` 是历史文件，表结构/owner 与当前部署不一致，不要用于当前初始化。
+   - MySQL（空库）：执行 `book-java/book-mysql.sql`；已有 MySQL 库补库存函数执行 `book-java/book-mysql-upgrade-select-stock.sql`。
+   - `book-java/book.sql` 为历史导出，表名与实体不一致，使用前需自行调整。
 3. 后端：`cd book-java && mvn clean package`，产物为 `target/book.war`，端口 `8088`。
 4. 前端：`cd book-vue && npm install && npm run serve`，端口 `8081`；后端地址在 `book-vue/public/api.config.json`。
 
@@ -84,7 +86,7 @@ git push -u origin feat/book-search
 - 接口统一返回 `ResultBody`，业务失败抛 `BasicException`，由 `GlobalExceptionHandler` 兜底。
 - 需要权限的接口调用 `UserUtils.checkPrivilege(...)`；关键操作补 `UserUtils.log(...)`。
 - 分页统一使用 `PageRspData`，不要手写 `map` 返回结构。
-- 修改表结构或业务 SQL 时，同步更新 `book-gauss.sql` / `database.sql`，并在 PR 里说明。
+- 修改表结构或业务 SQL 时，同步更新当前使用的 `book-gauss-init.sql` / `book-gauss-data.sql`；已有库升级脚本放在 `deploy/ecs/` 或 `book-mysql-upgrade-select-stock.sql`，并在 PR 里说明。历史 `book-gauss.sql` / `database.sql` 不再作为当前 schema 来源。
 
 **前端**
 

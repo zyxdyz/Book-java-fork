@@ -1,3 +1,7 @@
+-- 历史脚本：表结构、owner（fantastic）与当前部署不一致，不要用于当前初始化。
+-- 当前 Gauss 初始化请使用 book-gauss-init.sql + book-gauss-data.sql；
+-- 已有库补库存函数请使用 deploy/ecs/06-stock-function.sql。
+
 create database digital_book owner fantastic;
 
 \c digital_book

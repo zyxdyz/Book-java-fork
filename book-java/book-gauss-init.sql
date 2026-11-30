@@ -96,6 +96,19 @@ CREATE TABLE IF NOT EXISTS spring_session_attributes (
     PRIMARY KEY (session_primary_id, attribute_name)
 );
 
+-- 借阅前检查库存：带参数存储函数，由 BorrowInfoMapper.selectStock 调用
+CREATE OR REPLACE FUNCTION select_stock_func(book_id_in INT)
+RETURNS BOOLEAN AS $$
+DECLARE
+    total_stock INT;
+BEGIN
+    SELECT stock INTO total_stock
+    FROM digital_book.book
+    WHERE book_id = book_id_in;
+    RETURN COALESCE(total_stock, 0) > 0;
+END;
+$$ LANGUAGE plpgsql;
+
 -- 删除借阅记录后回加库存
 CREATE OR REPLACE FUNCTION add_book_stock_func()
 RETURNS TRIGGER AS $$

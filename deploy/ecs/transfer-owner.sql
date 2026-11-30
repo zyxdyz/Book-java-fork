@@ -23,3 +23,4 @@ ALTER SEQUENCE digital_book.user_log_log_id_seq OWNER TO book_app;
 ALTER SEQUENCE digital_book.user_role_id_seq OWNER TO book_app;
 
 ALTER FUNCTION digital_book.add_book_stock_func() OWNER TO book_app;
+ALTER FUNCTION digital_book.select_stock_func(INT) OWNER TO book_app;

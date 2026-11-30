@@ -186,6 +186,25 @@ VALUES (1, 1),
        (2, 2);
 
 -- ------------------------------------------------------------
+-- 存储函数：借阅前检查库存（与 GaussDB 版 select_stock_func 等价）
+-- ------------------------------------------------------------
+DROP FUNCTION IF EXISTS `select_stock_func`;
+DELIMITER $$
+CREATE FUNCTION `select_stock_func`(`book_id_in` INT)
+    RETURNS BOOLEAN
+    DETERMINISTIC
+    READS SQL DATA
+BEGIN
+    DECLARE total_stock INT;
+    SELECT `stock` INTO total_stock FROM `book` WHERE `book_id` = `book_id_in`;
+    RETURN COALESCE(total_stock, 0) > 0;
+END$$
+DELIMITER ;
+
+-- 非 root 应用账号需要函数执行权限。把 book_app@% 换成实际账号后执行：
+-- GRANT EXECUTE ON FUNCTION digital_book.select_stock_func TO 'book_app'@'%';
+
+-- ------------------------------------------------------------
 -- 触发器：与 GaussDB 版 database.sql 行为保持一致
 -- ------------------------------------------------------------
 DROP TRIGGER IF EXISTS `delete_book_trigger`;

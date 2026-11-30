@@ -63,7 +63,8 @@ public class BorrowInfoServiceImpl extends ServiceImpl<BorrowInfoMapper, BorrowI
     @Override
     public boolean borrowBook(Integer bookId, Integer userId) {
         Book book = bookService.getById(bookId);
-        if (book == null || book.getStock() == null || book.getStock() <= 0) {
+        // 库存判断交给数据库存储函数 select_stock_func(book_id) 完成
+        if (book == null || !Boolean.TRUE.equals(this.baseMapper.selectStock(bookId))) {
             throw new BasicException(400, "书籍库存不足");
         }
         LambdaQueryWrapper<BorrowInfo> wrapper = new LambdaQueryWrapper<>();

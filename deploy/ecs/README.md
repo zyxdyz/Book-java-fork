@@ -46,6 +46,18 @@ bash /root/02-init-db.sh
 book=24  book_detail=24  u_user=8  borrow_info=16  user_log=34
 ```
 
+### 2.2 已有库升级：库存检查函数
+
+如果数据库已经初始化过，部署新版后端前先在 PRIMARY 执行：
+
+```bash
+scp deploy/ecs/06-stock-function.sql root@192.168.0.197:/root/
+ssh root@192.168.0.197 'su - omm -c "export GAUSSHOME=/opt/software/openGauss; export LD_LIBRARY_PATH=\$GAUSSHOME/lib:\$LD_LIBRARY_PATH; export PATH=\$GAUSSHOME/bin:\$PATH; gsql -d digital_book -p 5432 -v ON_ERROR_STOP=1 -f /root/06-stock-function.sql"'
+```
+
+该函数由借书接口调用，必须先于 war 部署。说明见
+[`docs/触发器与存储过程.md`](../../docs/触发器与存储过程.md)。
+
 ### 3. 本地构建并上传
 
 在本地仓库执行：
