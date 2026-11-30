@@ -40,9 +40,8 @@ public class UserController {
 
     @PostMapping("/login")
     public ResultBody login(@RequestBody UserReqData vo, HttpSession session) {
-        if (UserUtils.isLoggedIn(session)) {
-            return ResultBody.success("已登录！", session.getAttribute(sessionStatusKey));
-        }
+        // 不要因为当前 Session 已登录就直接返回旧用户：
+        // 登录页允许切换账号，必须重新校验本次输入的用户名和密码。
         User user = service.getOne(Wrappers.<User>lambdaQuery().eq(User::getUserName, vo.getUsername()));
         if (user == null) {
             return ResultBody.error(HttpStatus.BAD_REQUEST.value(), "用户名或密码错误");
