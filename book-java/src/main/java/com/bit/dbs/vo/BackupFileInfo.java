@@ -17,4 +17,9 @@ public class BackupFileInfo {
     private long size;
 
     private String createdAt;
+
+    /**
+     * 当前环境是否支持在页面内恢复。Gauss/openGauss 为 false，需在服务器执行恢复。
+     */
+    private boolean restoreSupported;
 }

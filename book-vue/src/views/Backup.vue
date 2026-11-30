@@ -10,7 +10,7 @@
       <span class="tip-seal" aria-hidden="true">备</span>
       <div class="tip-text">
         <strong>备份与恢复说明</strong>
-        <p>备份文件保存在服务器本地。恢复会覆盖当前数据库，系统会在恢复前自动生成一份安全备份；恢复完成后需要重新登录。</p>
+        <p>备份文件保存在服务器本地。MySQL 可直接在页面恢复；Gauss/openGauss 请在服务器使用 gsql/gs_restore 恢复，页面不提供恢复按钮。</p>
       </div>
     </div>
 
@@ -38,9 +38,12 @@
           <el-tooltip content="下载备份" placement="top">
             <el-button size="mini" circle icon="el-icon-download" @click="download(row)"></el-button>
           </el-tooltip>
-          <el-tooltip content="恢复备份" placement="top">
+          <el-tooltip v-if="row.restoreSupported !== false" content="恢复备份" placement="top">
             <el-button size="mini" circle type="primary" icon="el-icon-refresh-left"
                        :loading="restoringName === row.name" @click="restore(row)"></el-button>
+          </el-tooltip>
+          <el-tooltip v-else content="Gauss 环境请在服务器使用 gsql/gs_restore 恢复" placement="top">
+            <el-tag size="mini" type="info">服务器恢复</el-tag>
           </el-tooltip>
           <el-tooltip content="删除备份" placement="top">
             <el-button size="mini" circle type="danger" icon="el-icon-delete"
@@ -123,6 +126,10 @@ export default {
     },
 
     restore(row) {
+      if (row.restoreSupported === false) {
+        this.$message.warning('Gauss 环境请在服务器使用 gsql/gs_restore 恢复');
+        return;
+      }
       this.$confirm(
         '恢复备份「' + row.name + '」将覆盖当前数据库，是否继续？系统会先自动生成一份安全备份。',
         '危险操作',

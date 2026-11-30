@@ -393,7 +393,7 @@ public class BackupServiceImpl implements BackupService {
         }
         String createdAt = LocalDateTime.ofInstant(
                 Instant.ofEpochMilli(path.toFile().lastModified()), ZoneId.systemDefault()).format(TIME_FORMAT);
-        return new BackupFileInfo(path.getFileName().toString(), size, createdAt);
+        return new BackupFileInfo(path.getFileName().toString(), size, createdAt, !isGauss());
     }
 
     private void deleteQuietly(Path path) {
