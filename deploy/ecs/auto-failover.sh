@@ -40,7 +40,7 @@ LOCK_FILE=/var/lock/ha-demo.lock
 MAX_FAILURES="${MAX_FAILURES:-3}"
 REMOTE_TIMEOUT="${REMOTE_TIMEOUT:-3}"
 FAILOVER_COOLDOWN="${FAILOVER_COOLDOWN:-60}"
-LAST_GOOD_MAX_AGE="${LAST_GOOD_MAX_AGE:-120}"
+LAST_GOOD_MAX_AGE="${LAST_GOOD_MAX_AGE:-30}"
 DRY_RUN="${DRY_RUN:-0}"
 
 case "$MAX_FAILURES" in
@@ -53,7 +53,7 @@ case "$FAILOVER_COOLDOWN" in
   ''|*[!0-9]*) FAILOVER_COOLDOWN=60 ;;
 esac
 case "$LAST_GOOD_MAX_AGE" in
-  ''|*[!0-9]*|0) LAST_GOOD_MAX_AGE=120 ;;
+  ''|*[!0-9]*|0) LAST_GOOD_MAX_AGE=30 ;;
 esac
 
 require_root() {
@@ -231,15 +231,19 @@ do_check() {
   init_state
 
   if [ -f "$DISABLE_FILE" ]; then
+    # 停用期间不保留旧失败计数，避免重新启用后凭旧计数直接升主。
+    reset_failures
     exit 0
   fi
   if [ -f "$RUNNING_FILE" ]; then
     # 网站内手工演练正在进行，由 ha-demo.sh 自己处理。
+    reset_failures
     exit 0
   fi
 
   exec 9>"$LOCK_FILE"
   if ! flock -n 9; then
+    reset_failures
     exit 0
   fi
 
@@ -261,7 +265,7 @@ do_check() {
   if [ "$R_SSH" = "1" ] && [ "$R_ROLE" = "Primary" ] && [ "$R_DB" = "Normal" ]; then
     reset_failures
     clear_reason
-    if [ "$L_DB" = "Normal" ] && [ "$L_SYNC" = "100%" ]; then
+    if [ "$L_DB" = "Normal" ] && [ "$L_SYNC" = "100%" ] && [ "$L_PEER" = "Normal" ]; then
       # 记录最近一次健康状态，供主库消失后判断 Need repair 是否可信。
       mark_last_good
     fi
@@ -316,21 +320,49 @@ do_check() {
   fi
 
   local sync_ok=0 last_good=""
-  if [ "$L_SYNC" = "100%" ]; then
+  if [ "$L_DB" = "Normal" ] && [ "$L_SYNC" = "100%" ] && [ "$L_PEER" = "Normal" ]; then
     sync_ok=1
   fi
   if [ "$L_DB" = "Need repair" ]; then
+    # last_good 只有在 Normal + sync 100% + peer Normal 时才会写入。
     last_good=$(last_good_age || true)
     if [ -n "$last_good" ] && [ "$last_good" -le "$LAST_GOOD_MAX_AGE" ]; then
       sync_ok=1
     fi
   fi
   if [ "$sync_ok" -ne 1 ]; then
-    log_once "sync-$L_DB-$L_SYNC" "SKIP: local db=$L_DB sync=${L_SYNC:-unknown} last_good_age=${last_good:-unknown}, expected recent 100%"
+    log_once "sync-$L_DB-$L_SYNC-$L_PEER" "SKIP: local db=$L_DB sync=${L_SYNC:-unknown} peer=${L_PEER:-unknown} last_good_age=${last_good:-unknown}, expected recent healthy sync"
     exit 0
   fi
   if [ "$L_DB" = "Need repair" ]; then
     log "local db_state=Need repair after primary loss; last_good_age=${last_good:-unknown}s, allowing failover"
+  fi
+
+  # 最终复核：从失败计数到真正执行 failover 之间，远端可能已经恢复。
+  # 再次确认远端仍是 Stopped/不可达，避免误切。
+  collect_local
+  if [ "$L_ROLE" != "Standby" ]; then
+    log "ABORT: local role changed to $L_ROLE before failover"
+    reset_failures
+    clear_reason
+    exit 0
+  fi
+  collect_remote
+  if [ "$R_SSH" = "1" ] && [ "$R_ROLE" = "Primary" ] && [ "$R_DB" = "Normal" ]; then
+    log "ABORT: remote $REMOTE_IP recovered as Primary before failover"
+    reset_failures
+    clear_reason
+    exit 0
+  fi
+  if [ "$R_SSH" = "0" ] && remote_tcp_open; then
+    log "ABORT: remote $REMOTE_IP 5432 reopened before failover"
+    reset_failures
+    exit 0
+  fi
+  if [ "$R_SSH" = "1" ] && [ "$R_ROLE" != "Stopped" ]; then
+    log "ABORT: remote $REMOTE_IP role changed to $R_ROLE before failover"
+    reset_failures
+    exit 0
   fi
 
   do_failover

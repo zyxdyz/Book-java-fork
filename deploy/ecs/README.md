@@ -205,7 +205,7 @@ scp deploy/ecs/07-install-auto-failover.sh root@192.168.0.237:/root/
 ssh root@192.168.0.237 'bash /root/07-install-auto-failover.sh /root'
 ```
 
-安装脚本**不会启用 timer**。先看只读状态：
+安装脚本会停用已有 timer/service、创建 `auto-failover.disabled`，**不会启用 timer**。先看只读状态：
 
 ```bash
 /opt/book-app/bin/auto-failover.sh status
@@ -228,7 +228,7 @@ rm -f /opt/book-app/ha-demo/auto-failover.disabled
 ```
 
 安全检查：与 `ha-demo.sh` 共用锁；远端 SSH 不通但 5432 仍开放时不升主；连续 3 次
-失败才切换；失败后有 60 秒冷却。完整说明见
+失败且最近 30 秒内有过 `Normal + sync 100% + peer Normal` 健康记录才切换；failover 前再次复核远端；失败后有 60 秒冷却。完整说明见
 [`docs/主备自动切换.md`](../../docs/主备自动切换.md)。
 
 ## 备份与恢复
