@@ -11,7 +11,7 @@
         <span class="hero-kicker">OPENGAUSS · PRIMARY / STANDBY</span>
         <h1>高可用演练</h1>
         <p>
-          两节点主备；本页是手工演练，后台另有自动升主 timer（默认不启用）。
+          两节点主备，支持自动切换；本页是手工演练入口。
           点击「执行主库故障演练」后，服务器会真实停止
           <code>192.168.0.197</code> 的 gaussdb，再由本机备库执行
           <code>gs_ctl failover</code> 升为主库。
@@ -136,8 +136,8 @@
     </section>
 
     <p class="ha-footnote">
-      说明：这是课程演示用的两节点主备；本页是手工演练备用入口，后台自动升主 timer
-      默认不启用，不是生产级 HA。生产环境应使用 openGauss CM/DCF、VIP 或 ELB，
+      说明：这是课程演示用的两节点主备，支持自动切换；本页是手工演练入口，
+      不是生产级 HA。生产环境应使用 openGauss CM/DCF、VIP 或 ELB，
       并配置应用层双机。
     </p>
 
