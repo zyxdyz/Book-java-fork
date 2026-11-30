@@ -77,7 +77,7 @@ book:
 
 ### Gauss/openGauss 环境备份
 
-应用内“立即备份”已支持 Gauss：后端检测到 `jdbc:postgresql` 时调用 `gs_dump` 生成 plain SQL，备份列表、下载、删除沿用原界面。恢复仍在服务器用 `gs_restore`，因为恢复需要 DDL/对象所有权。
+应用内“立即备份”已支持 Gauss：后端检测到 `jdbc:postgresql` 时调用 `gs_dump` 生成 plain SQL，备份列表、下载、删除沿用原界面。Gauss 环境下备份列表不会显示“恢复”按钮，只显示“服务器恢复”标签；恢复需在服务器执行，因为需要 DDL/对象所有权。应用生成的 plain SQL 用 `gsql -f` 恢复，服务器侧 `gs_dump -F c` 生成的 custom dump 用 `gs_restore -c` 恢复。
 
 定时备份使用服务器侧脚本 `deploy/ecs/backup-gauss.sh`：
 
