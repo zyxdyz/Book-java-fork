@@ -14,6 +14,15 @@ export GAUSSHOME=/opt/software/openGauss
 export LD_LIBRARY_PATH="$GAUSSHOME/lib:${LD_LIBRARY_PATH:-}"
 export PATH="$GAUSSHOME/bin:$PATH"
 
+# 只有当前节点是 Primary 时才备份；备库执行 gs_dump 会失败。
+QUERY=$(gs_ctl query -D "$GAUSSHOME/data/single_node" 2>/dev/null || true)
+ROLE=$(echo "$QUERY" | awk -F: '/local_role[[:space:]]*:/{gsub(/[[:space:]]/, "", $2); role=$2} END{print role}')
+
+if [ "$ROLE" != "Primary" ]; then
+    echo "skip backup: local_role=${ROLE:-unknown}"
+    exit 0
+fi
+
 BACKUP_DIR=/opt/book-backup
 mkdir -p "$BACKUP_DIR"
 
