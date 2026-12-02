@@ -169,9 +169,10 @@ run_on_target() {
         chmod 755 "$script"
         su - omm -c "bash '$script'"
     else
-        scp -q -i "$SSH_KEY" -o StrictHostKeyChecking=no "$script" "$REMOTE_HOST:/tmp/$name"
-        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$REMOTE_HOST" \
-            "chown omm:dbgrp '/tmp/$name'; chmod 755 '/tmp/$name'; su - omm -c \"bash '/tmp/$name'\""
+        # 唯一文件名，避免 /tmp 下旧文件 owner 不一致导致 scp 被拒绝。
+        local remote_name="restore-gauss-${STAMP}-${name}"
+        scp -q -i "$SSH_KEY" -o StrictHostKeyChecking=no "$script" "$REMOTE_HOST:/tmp/$remote_name"
+        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$REMOTE_HOST"             "chown omm:dbgrp '/tmp/$remote_name'; chmod 755 '/tmp/$remote_name'; su - omm -c \"bash '/tmp/$remote_name'\""
     fi
 }
 
@@ -199,6 +200,7 @@ if ! run_on_target "$TMP_DIR/verify.sh"; then
 fi
 
 log "启动 $APP_BACKEND..."
+systemctl reset-failed "$APP_BACKEND" 2>/dev/null || true
 systemctl start "$APP_BACKEND"
 sleep 3
 systemctl is-active "$APP_BACKEND"
