@@ -58,13 +58,33 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
     @Override
     @Transactional
     public boolean add(Book reqData) {
+        return addWithDetail(reqData, null);
+    }
+
+    /**
+     * 新增书籍时同步创建书籍详情。
+     * detail 为 null 时使用默认详情；CSV 导入时传入扩展字段。
+     */
+    private boolean addWithDetail(Book reqData, BookDetail detail) {
         LambdaQueryWrapper<Book> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(Book::getISBN, reqData.getISBN());
         Book book = this.getOne(wrapper);
         if (ObjectUtil.isNotNull(book)) {
             throw new BasicException(400, "书籍信息已存在");
         }
-        return this.save(reqData);
+        if (!this.save(reqData)) {
+            return false;
+        }
+        if (detail == null) {
+            detail = new BookDetail();
+            detail.setPublisher("未知");
+            detail.setTime("未知");
+            detail.setIntroduction("暂无简介");
+        }
+        detail.setBookId(reqData.getBookId());
+        detail.setBookName(reqData.getBookName());
+        detail.setBookAuthor(reqData.getBookAuthor());
+        return bookDetailService.add(detail);
     }
 
     @Override
@@ -122,10 +142,6 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
                 } catch (NumberFormatException e) {
                     throw new BasicException(400, "CSV 库存格式错误：" + line);
                 }
-                if (!add(book)) {
-                    throw new BasicException(400, "上传失败：" + book.getBookName());
-                }
-                // 书籍列表和书籍详情分开存储；导入时自动创建默认详情，避免详情页查不到。
                 // 兼容两种 CSV：
                 // 1) 4 列：书名,作者,ISBN,库存
                 // 2) 8 列：书名,作者,ISBN,库存,出版社,发行时间,封面,简介
@@ -134,15 +150,12 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
                 String image = temp.length > 6 && !temp[6].trim().isEmpty() ? temp[6].trim() : null;
                 String introduction = temp.length > 7 && !temp[7].trim().isEmpty() ? temp[7].trim() : "暂无简介";
                 BookDetail detail = new BookDetail();
-                detail.setBookId(book.getBookId());
-                detail.setBookName(book.getBookName());
-                detail.setBookAuthor(book.getBookAuthor());
                 detail.setPublisher(publisher);
                 detail.setTime(publishTime);
                 detail.setImage(image);
                 detail.setIntroduction(introduction);
-                if (!bookDetailService.add(detail)) {
-                    throw new BasicException(400, "书籍详情创建失败：" + book.getBookName());
+                if (!addWithDetail(book, detail)) {
+                    throw new BasicException(400, "上传失败：" + book.getBookName());
                 }
                 num++;
             }
