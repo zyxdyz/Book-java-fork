@@ -137,7 +137,7 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    location ~ ^/(book|borrow|detail|dashboard|system)/ {
+    location ~ ^/(book|borrow|detail|dashboard|system)(/|$) {
         proxy_pass http://127.0.0.1:8088;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
