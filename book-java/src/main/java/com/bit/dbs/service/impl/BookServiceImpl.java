@@ -1,10 +1,12 @@
 package com.bit.dbs.service.impl;
 
 import com.bit.dbs.entity.Book;
+import com.bit.dbs.entity.BookDetail;
 import com.bit.dbs.entity.BorrowInfo;
 import com.bit.dbs.exception.BasicException;
 import com.bit.dbs.mapper.BookMapper;
 import com.bit.dbs.mapper.BorrowInfoMapper;
+import com.bit.dbs.service.BookDetailService;
 import com.bit.dbs.service.BookService;
 import com.bit.dbs.vo.BookSearchReqData;
 import com.bit.dbs.vo.PageRspData;
@@ -21,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
-import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,6 +37,9 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
 
     @Autowired
     private BorrowInfoMapper borrowInfoMapper;
+
+    @Autowired
+    private BookDetailService bookDetailService;
 
     @Override
     public PageRspData<Book> listByPage(Integer pageNum, Integer pageSize) {
@@ -96,31 +101,55 @@ public class BookServiceImpl extends ServiceImpl<BookMapper, Book> implements Bo
     @Transactional
     public int addAll(MultipartFile file) {
         int num = 0;
-        Book book = new Book();
-        try {
-            InputStream bb = file.getInputStream();
-            InputStreamReader streamReader = new InputStreamReader(bb);
-            BufferedReader reader = new BufferedReader(streamReader);
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                String[] temp = line.split(",");
-                if (temp.length == 0) {
-                    break;
+                line = line.trim();
+                if (line.isEmpty()) {
+                    continue;
                 }
+                String[] temp = line.split(",", -1);
+                if (temp.length < 4) {
+                    throw new BasicException(400, "CSV 格式错误：每行需要 4 列（书名,作者,ISBN,库存）");
+                }
+                Book book = new Book();
                 book.setBookName(temp[0].trim());
                 book.setBookAuthor(temp[1].trim());
                 book.setISBN(temp[2].trim());
-                book.setStock(Integer.parseInt(temp[3].trim()));
-                if (add(book)) {
-                    num++;
-                } else {
-                    throw new BasicException(400, "上传失败");
+                try {
+                    book.setStock(Integer.parseInt(temp[3].trim()));
+                } catch (NumberFormatException e) {
+                    throw new BasicException(400, "CSV 库存格式错误：" + line);
                 }
+                if (!add(book)) {
+                    throw new BasicException(400, "上传失败：" + book.getBookName());
+                }
+                // 书籍列表和书籍详情分开存储；导入时自动创建默认详情，避免详情页查不到。
+                // 兼容两种 CSV：
+                // 1) 4 列：书名,作者,ISBN,库存
+                // 2) 8 列：书名,作者,ISBN,库存,出版社,发行时间,封面,简介
+                String publisher = temp.length > 4 && !temp[4].trim().isEmpty() ? temp[4].trim() : "未知";
+                String publishTime = temp.length > 5 && !temp[5].trim().isEmpty() ? temp[5].trim() : "未知";
+                String image = temp.length > 6 && !temp[6].trim().isEmpty() ? temp[6].trim() : null;
+                String introduction = temp.length > 7 && !temp[7].trim().isEmpty() ? temp[7].trim() : "暂无简介";
+                BookDetail detail = new BookDetail();
+                detail.setBookId(book.getBookId());
+                detail.setBookName(book.getBookName());
+                detail.setBookAuthor(book.getBookAuthor());
+                detail.setPublisher(publisher);
+                detail.setTime(publishTime);
+                detail.setImage(image);
+                detail.setIntroduction(introduction);
+                if (!bookDetailService.add(detail)) {
+                    throw new BasicException(400, "书籍详情创建失败：" + book.getBookName());
+                }
+                num++;
             }
-            reader.close();
-            bb.close();
+        } catch (BasicException e) {
+            throw e;
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new BasicException(400, "CSV 导入失败：" + e.getMessage());
         }
         return num;
     }
