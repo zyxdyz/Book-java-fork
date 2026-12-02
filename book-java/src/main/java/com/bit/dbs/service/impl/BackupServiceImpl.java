@@ -49,7 +49,7 @@ import java.util.stream.Stream;
 public class BackupServiceImpl implements BackupService {
 
     private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*\\.sql$");
-    private static final Pattern JDBC_URL = Pattern.compile("jdbc:(mysql|postgresql)://([^/:?]+)(?::(\\d+))?/([^?]+)");
+    private static final Pattern JDBC_URL = Pattern.compile("jdbc:(mysql|postgresql)://([^/]+)/([^?]+)");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
@@ -206,7 +206,7 @@ public class BackupServiceImpl implements BackupService {
         String name = prefix + "-" + LocalDateTime.now().format(FILE_TIME_FORMAT) + ".sql";
         Path target = root.resolve(name);
         try {
-            JdbcInfo info = parseJdbcUrl(dataSourceProperties.getUrl());
+            JdbcInfo info = currentJdbcInfo();
             List<String> command = new ArrayList<>();
             command.add(gaussDumpCommand);
             command.add("-h");
@@ -298,11 +298,47 @@ public class BackupServiceImpl implements BackupService {
             throw new BasicException(500, "无法解析数据库连接地址");
         }
         String scheme = matcher.group(1);
-        String host = matcher.group(2);
+        String authority = matcher.group(2);
+        String database = matcher.group(3);
         int defaultPort = "postgresql".equals(scheme) ? 5432 : 3306;
-        int port = matcher.group(3) == null ? defaultPort : Integer.parseInt(matcher.group(3));
-        String database = matcher.group(4);
+
+        // 多主机 JDBC URL 形如 host1:5432,host2:5432，先取第一个作为兜底；
+        // Gauss 备份会用 currentJdbcInfo() 优先获取当前实际主库地址。
+        String firstHost = authority.split(",", 2)[0].trim();
+        int colon = firstHost.lastIndexOf(':');
+        String host = colon > 0 ? firstHost.substring(0, colon) : firstHost;
+        int port = defaultPort;
+        if (colon > 0) {
+            try {
+                port = Integer.parseInt(firstHost.substring(colon + 1));
+            } catch (NumberFormatException ignored) {
+                // 保留默认端口
+            }
+        }
         return new JdbcInfo(host, port, database);
+    }
+
+    /**
+     * Gauss 备份使用当前 JDBC 连接实际落到的主库地址。
+     * 多主机 URL 的首个主机在 failover 后可能已经不是主库，直接用会备份失败。
+     */
+    private JdbcInfo currentJdbcInfo() {
+        JdbcInfo fallback = parseJdbcUrl(dataSourceProperties.getUrl());
+        try {
+            String host = jdbcTemplate.queryForObject("select inet_server_addr()::text", String.class);
+            Integer port = jdbcTemplate.queryForObject("select inet_server_port()", Integer.class);
+            if (StringUtils.hasText(host)) {
+                // inet_server_addr() 的文本形式可能带掩码，例如 192.168.0.197/32。
+                int mask = host.indexOf('/');
+                if (mask > 0) {
+                    host = host.substring(0, mask);
+                }
+                return new JdbcInfo(host, port == null ? fallback.port : port, fallback.database);
+            }
+        } catch (Exception e) {
+            log.warn("无法获取当前主库地址，回退到 JDBC URL 首个主机: {}", e.getMessage());
+        }
+        return fallback;
     }
 
     private String databaseName() {
