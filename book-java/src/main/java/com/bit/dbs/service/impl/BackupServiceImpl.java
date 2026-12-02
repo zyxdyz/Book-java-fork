@@ -48,7 +48,7 @@ import java.util.stream.Stream;
 @Service
 public class BackupServiceImpl implements BackupService {
 
-    private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*\\.sql$");
+    private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]*\\.(sql|dump)$");
     private static final Pattern JDBC_URL = Pattern.compile("jdbc:(mysql|postgresql)://([^/]+)/([^?]+)");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
@@ -91,7 +91,10 @@ public class BackupServiceImpl implements BackupService {
         try (Stream<Path> stream = Files.list(root)) {
             return stream
                     .filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".sql"))
+                    .filter(path -> {
+                        String name = path.getFileName().toString().toLowerCase();
+                        return name.endsWith(".sql") || name.endsWith(".dump");
+                    })
                     .sorted(Comparator.comparingLong((Path path) -> path.toFile().lastModified()).reversed())
                     .map(this::toInfo)
                     .collect(Collectors.toList());
@@ -203,7 +206,7 @@ public class BackupServiceImpl implements BackupService {
      */
     private BackupFileInfo gaussDump(String prefix) {
         Path root = backupRoot();
-        String name = prefix + "-" + LocalDateTime.now().format(FILE_TIME_FORMAT) + ".sql";
+        String name = prefix + "-" + LocalDateTime.now().format(FILE_TIME_FORMAT) + ".dump";
         Path target = root.resolve(name);
         try {
             JdbcInfo info = currentJdbcInfo();
@@ -220,7 +223,7 @@ public class BackupServiceImpl implements BackupService {
                 command.add(dataSourceProperties.getPassword());
             }
             command.add("-F");
-            command.add("p");
+            command.add("c");
             command.add("-f");
             command.add(target.toAbsolutePath().toString());
             command.add(info.database);
