@@ -139,6 +139,17 @@ gs_restore -d digital_book -p 5432 -c -v "$TARGET_BACKUP"
 EOF
 chmod 755 "$TMP_DIR/restore.sh"
 
+cat >"$TMP_DIR/repair.sh" <<'EOF'
+#!/bin/bash
+set -Eeuo pipefail
+export GAUSSHOME=/opt/software/openGauss
+export LD_LIBRARY_PATH="$GAUSSHOME/lib:${LD_LIBRARY_PATH:-}"
+export PATH="$GAUSSHOME/bin:$PATH"
+# gs_restore 在部分备份上可能因触发器/权限给出 warning，恢复后补齐触发器。
+gsql -d digital_book -p 5432 -v ON_ERROR_STOP=1 -c "DROP TRIGGER IF EXISTS delete_borrow_info_trigger ON digital_book.borrow_info; CREATE TRIGGER delete_borrow_info_trigger AFTER DELETE ON digital_book.borrow_info FOR EACH ROW EXECUTE PROCEDURE digital_book.add_book_stock_func();"
+EOF
+chmod 755 "$TMP_DIR/repair.sh"
+
 cat >"$TMP_DIR/verify.sh" <<'EOF'
 #!/bin/bash
 set -Eeuo pipefail
@@ -172,10 +183,20 @@ fi
 run_on_target "$TMP_DIR/safety.sh"
 
 log "开始 gs_restore -c ..."
+set +e
 run_on_target "$TMP_DIR/restore.sh"
+RESTORE_RC=$?
+set -e
+if [ "$RESTORE_RC" -ne 0 ]; then
+    log "gs_restore 返回 $RESTORE_RC（可能存在 warning），继续做触发器修复和校验"
+fi
 
-log "恢复完成，校验数据..."
-run_on_target "$TMP_DIR/verify.sh"
+log "恢复完成，补齐触发器并校验数据..."
+run_on_target "$TMP_DIR/repair.sh"
+if ! run_on_target "$TMP_DIR/verify.sh"; then
+    log "恢复后校验失败，$APP_BACKEND 保持停止；安全备份：$SAFETY"
+    exit 1
+fi
 
 log "启动 $APP_BACKEND..."
 systemctl start "$APP_BACKEND"
