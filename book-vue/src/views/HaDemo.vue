@@ -40,7 +40,7 @@
       </div>
     </div>
 
-    <section class="ha-topology">
+    <section class="ha-topology" :class="{ swap: status.localRole === 'Standby' && status.remoteRole === 'Primary' }">
       <article class="ha-node" :class="nodeClass(status.localRole)">
         <div class="node-top">
           <span class="role-badge">{{ roleLabel(status.localRole) }}</span>
@@ -556,6 +556,23 @@ export default {
   margin-bottom: 20px;
 }
 
+/* 远端 .197 是 Primary 时，把数据库卡片交换到左侧：
+   视觉上始终 Primary 在左、Standby 在右。 */
+.ha-topology.swap .ha-node:first-child {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.ha-topology.swap .ha-link {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ha-topology.swap .ha-node:last-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 .ha-node {
   position: relative;
   padding: 20px;
@@ -759,6 +776,7 @@ export default {
   opacity: 1;
   animation: ha-flow 2.2s linear infinite;
 }
+
 
 .ha-link.broken .link-track {
   background: repeating-linear-gradient(90deg, var(--line-strong) 0, var(--line-strong) 5px, transparent 5px, transparent 11px);
